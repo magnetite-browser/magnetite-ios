@@ -60,6 +60,8 @@ final class JoinAndBrowseTests: XCTestCase {
         openSettings(app)
         app.buttons["Sync Now"].tap()
         sleep(2)
+        // "Done" is on the settings' first page: back to it.
+        app.navigationBars.buttons.firstMatch.tap()
         app.buttons["settings.done"].tap()
         take()
         openSettings(app)
@@ -110,6 +112,10 @@ final class JoinAndBrowseTests: XCTestCase {
 
     private func openSettings(_ app: XCUIApplication) {
         app.buttons["Settings"].firstMatch.tap()
+        // "Sync" is further down the list than the screen shows.
+        let sync = app.staticTexts["Sync"].firstMatch
+        if !sync.waitForExistence(timeout: 2) { app.collectionViews.firstMatch.swipeUp() }
+        sync.tap()
         XCTAssertTrue(app.buttons["Sync Now"].waitForExistence(timeout: 5))
     }
 

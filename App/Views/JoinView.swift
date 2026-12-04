@@ -62,7 +62,7 @@ struct JoinView: View {
                     if let error = sync.lastError {
                         Text(error).foregroundStyle(.red)
                     } else {
-                        Text("This device shows the chain's spaces, favorites and pinned tabs, and does not change them. Your other devices see the tabs open here.")
+                        Text("This device shows the chain's spaces, favorites, pinned tabs and bookmarks, and what you change here changes on your other devices too. They see the tabs open here.")
                     }
                 }
             }

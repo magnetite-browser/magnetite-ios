@@ -46,6 +46,8 @@ final class EditingTests: XCTestCase {
         let name = app.alerts.textFields.firstMatch
         name.tap()
         name.clearAndType("Wiki")
+        // The keyboard moves the alert: wait for it, or the tap misses.
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
         app.alerts.buttons["Rename"].tap()
         XCTAssertTrue(app.staticTexts["Wiki"].waitForExistence(timeout: 5))
         XCTAssertTrue(waiting.waitForNonExistence(timeout: 10))
@@ -95,10 +97,16 @@ final class EditingTests: XCTestCase {
 
     private func syncNow() {
         app.buttons["Settings"].firstMatch.tap()
+        // "Sync" is further down the list than the screen shows.
+        let sync = app.staticTexts["Sync"].firstMatch
+        if !sync.waitForExistence(timeout: 2) { app.collectionViews.firstMatch.swipeUp() }
+        sync.tap()
         let now = app.buttons["Sync Now"]
         XCTAssertTrue(now.waitForExistence(timeout: 5))
         now.tap()
         sleep(2)
+        // "Done" is on the settings' first page: back to it.
+        app.navigationBars.buttons.firstMatch.tap()
         app.buttons["settings.done"].tap()
     }
 
@@ -117,7 +125,7 @@ final class EditingTests: XCTestCase {
     }
 }
 
-private extension XCUIElement {
+extension XCUIElement {
     func clearAndType(_ text: String) {
         let current = value as? String ?? ""
         typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)

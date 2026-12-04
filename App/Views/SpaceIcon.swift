@@ -35,6 +35,13 @@ struct SpaceIcon: View {
         return name.flatMap { glyphs[$0] }
     }
 
+    /// The icons a space can be given here, by the desktop's names for them.
+    static let choices = [
+        "star", "home", "briefcase", "book", "code", "globe", "heart", "music", "cart", "camera", "flask", "leaf",
+        "flame", "chat", "wrench", "compass", "folder", "plane", "gamepad", "shield", "medical", "bolt",
+        "diamond", "circle", "square", "triangle",
+    ]
+
     private static let glyphs = [
         "bolt": "bolt", "home": "house", "briefcase": "briefcase", "book": "book", "code": "curlybraces",
         "globe": "globe", "heart": "heart", "star": "star", "music": "music.note", "cart": "cart",
@@ -65,6 +72,14 @@ extension RowItem {
     /// The page of a page row.
     var page: Page? {
         if case let .page(page) = self { page } else { nil }
+    }
+
+    /// The id of the page or the folder.
+    var id: String {
+        switch self {
+        case let .folder(id, _, _, _): id
+        case let .page(page): page.id
+        }
     }
 }
 

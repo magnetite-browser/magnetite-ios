@@ -103,19 +103,35 @@ final class WebPage: NSObject {
         }
     }
 
-    /// The text size of the page, as a share of the site's own.
+    /// The text size of the page, as a share of the site's own. It is the
+    /// site's: kept for its pages (`SiteZoom`), in every tab.
     private(set) var zoom: CGFloat = 1
 
     /// Make the page's text larger (`steps` > 0) or smaller, by tenths.
     func zoom(by steps: Int) {
-        zoom = min(max((zoom * 10).rounded() / 10 + CGFloat(steps) / 10, 0.5), 3)
-        view.pageZoom = zoom
+        zoom(to: min(max((zoom * 10).rounded() / 10 + CGFloat(steps) / 10, 0.5), 3))
     }
 
-    func zoomReset() {
-        zoom = 1
-        view.pageZoom = 1
+    func zoomReset() { zoom(to: 1) }
+
+    private func zoom(to size: CGFloat) {
+        zoom = size
+        view.pageZoom = size
+        // A private page's size is its own: nothing of it is kept.
+        if leavesTrace { SiteZoom.keep(size, for: view.url) }
     }
+
+    /// The page went to `url`: its site's size, unless this is a private
+    /// page, which keeps the size it was given until it leaves the site.
+    private func sized(for url: URL?) {
+        let size = leavesTrace || url?.host != sizedHost ? SiteZoom.of(url) : zoom
+        sizedHost = url?.host
+        guard size != zoom || view.pageZoom != size else { return }
+        zoom = size
+        view.pageZoom = size
+    }
+
+    @ObservationIgnored private var sizedHost: String?
 
     func findOnPage() {
         view.findInteraction?.presentFindNavigator(showingReplace: false)
@@ -266,6 +282,7 @@ extension WebPage: WKNavigationDelegate {
         failure = nil
         // A new page starts with the whole bar.
         reading = false
+        sized(for: webView.url)
         // The title is still the last page's; the new one names itself later.
         if let url = webView.url { visited?(url, "") }
     }

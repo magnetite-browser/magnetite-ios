@@ -14,6 +14,8 @@ struct Tab: Identifiable, Codable, Equatable {
     var title = ""
     /// The sidebar item it was opened from, so that item shows it again.
     var origin: String?
+    /// When it was last on screen; none: not since this was kept.
+    var used: Date?
 
     /// What a row shows: the page's title, or its site while it has none.
     var label: String { title.isEmpty ? Address.site(of: url) : title }
@@ -69,7 +71,12 @@ final class Browser {
 
     init() {
         let saved = (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }
-        tabs = saved?.tabs ?? []
+        // A tab kept before its last use was: unused from now on.
+        tabs = (saved?.tabs ?? []).map { tab in
+            var tab = tab
+            tab.used = tab.used ?? Date()
+            return tab
+        }
         sent = saved?.sent ?? []
         front = saved?.front
         spaceID = saved?.space ?? Self.home.id
@@ -100,6 +107,7 @@ final class Browser {
     private func cameToFront() {
         ahead?.cancel()
         guard let tab = frontTab else { return }
+        if let i = tabs.firstIndex(where: { $0.id == tab.id }) { tabs[i].used = Date() }
         // Only an address the page committed: one still on its way is
         // recorded as it commits (`page(for:)`), or not, if it fails.
         if seen.insert(tab.id).inserted, let page = pages[tab.id], page.leavesTrace,
@@ -144,7 +152,7 @@ final class Browser {
     /// Open `url` in a new tab of `space` (the one in front) and show it.
     /// With `inBackground`, the tab opens behind the one in front.
     func open(_ url: URL, origin: String? = nil, inBackground: Bool = false, in space: Space? = nil) {
-        let tab = Tab(space: (space ?? self.space).id, url: url, origin: origin)
+        let tab = Tab(space: (space ?? self.space).id, url: url, origin: origin, used: Date())
         tabs.insert(tab, at: 0)
         if !inBackground {
             front = tab.id
@@ -212,6 +220,38 @@ final class Browser {
         return row.indices.contains(next) ? row[next] : nil
     }
 
+    /// Move `tab` to `space`. Its page loads again there, with that space's
+    /// cookies and logins; the sidebar item it was opened from stays behind.
+    func move(_ tab: Tab, to space: Space) {
+        guard let i = tabs.firstIndex(where: { $0.id == tab.id }), tabs[i].space != space.id else { return }
+        tabs[i].space = space.id
+        tabs[i].origin = nil
+        pages[tab.id] = nil
+        // The tab on screen stays on screen, in its new space.
+        if front == tab.id { spaceID = space.id }
+        save()
+        Task { await shareTabs() }
+    }
+
+    /// Put `tab` at the place of `target` in the row of their space; the
+    /// tabs between them make room.
+    func move(_ tab: Tab, toPlaceOf target: Tab) {
+        guard tab.id != target.id, tab.space == target.space,
+              let from = tabs.firstIndex(where: { $0.id == tab.id }),
+              let to = tabs.firstIndex(where: { $0.id == target.id })
+        else { return }
+        tabs.insert(tabs.remove(at: from), at: to)
+        save()
+    }
+
+    /// Open the page of `tab` once more, in a tab beside it, and show that.
+    func duplicate(_ tab: Tab) {
+        guard let i = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
+        let copy = Tab(space: tab.space, url: tabs[i].url, title: tabs[i].title, used: Date())
+        tabs.insert(copy, at: i)
+        show(copy)
+    }
+
     /// Close `tab`. With `archived` it goes to the chain's archive, where
     /// every device can bring it back; not when it only moves elsewhere.
     func close(_ tab: Tab, archived: Bool = true) {
@@ -228,15 +268,78 @@ final class Browser {
     /// item: the item stays. None either for a page that is no web page:
     /// the tab keeps the last web address it had, so its loaded page says.
     private func archive(_ tab: Tab) {
+        guard leavesRecord(tab) else { return }
+        change { await $0.archiveClosed(id: tab.id.uuidString, space: tab.space, url: tab.url.absoluteString, title: tab.title) }
+    }
+
+    /// Whether closing `tab` leaves a record in the chain's archive (`archive`).
+    private func leavesRecord(_ tab: Tab) -> Bool {
         guard sync.joined, sync.sharesTabs, tab.origin == nil, !isPrivate(tab),
-              let space = sync.sidebar?.spaces.first(where: { $0.id == tab.space }), !space.ephemeral,
-              ["http", "https"].contains((pages[tab.id]?.url ?? tab.url).scheme?.lowercased() ?? "")
-        else { return }
-        change { await $0.archiveClosed(id: tab.id.uuidString, space: space.id, url: tab.url.absoluteString, title: tab.title) }
+              let space = sync.sidebar?.spaces.first(where: { $0.id == tab.space }), !space.ephemeral
+        else { return false }
+        return ["http", "https"].contains((pages[tab.id]?.url ?? tab.url).scheme?.lowercased() ?? "")
+    }
+
+    /// Delete `space` from the chain, as a desktop does: its pinned and
+    /// Today tabs go to the chain's archive, and so do the tabs open in it
+    /// here, before it goes; its bookmarks go with it. Another space shows.
+    func delete(_ space: Space) {
+        let open = tabs(in: space)
+        let recorded = open.filter(leavesRecord)
+        change { sync in
+            // In this order: a closed tab is archived for a space the chain has.
+            for tab in recorded {
+                await sync.archiveClosed(id: tab.id.uuidString, space: tab.space, url: tab.url.absoluteString, title: tab.title)
+            }
+            await sync.removeSpace(space.id)
+        }
+        for tab in open { close(tab, archived: false) }
+        if spaceID == space.id, let next = spaces.first(where: { $0.id != space.id }) { spaceID = next.id }
+        save()
     }
 
     func closeAll(in space: Space) {
         for tab in tabs(in: space) { close(tab) }
+    }
+
+    // MARK: Tidying
+
+    static let archiveAfterKey = "tabs.archiveAfterHours"
+    /// After how long unused a tab is archived, in hours, as the desktop
+    /// offers it; 0: never.
+    static let archiveTimes = [12, 24, 168, 720, 0]
+
+    private var archiveAfterHours: Int {
+        UserDefaults.standard.object(forKey: Self.archiveAfterKey) as? Int ?? Self.archiveTimes[0]
+    }
+
+    /// Close the tabs that were not on screen for the time set in Settings,
+    /// as the desktop archives its Today tabs. Only those that go to the
+    /// chain's archive (`leavesRecord`), where they can be brought back: a
+    /// tab that would be gone for good stays, and so does the one in front
+    /// and one that shows a sidebar item.
+    func archiveUnused() {
+        let hours = archiveAfterHours
+        guard hours > 0 else { return }
+        let limit = Date().addingTimeInterval(-Double(hours) * 3600)
+        for tab in tabs where tab.id != front && (tab.used ?? .distantFuture) < limit && leavesRecord(tab) {
+            close(tab)
+        }
+    }
+
+    /// The pinned page or favorite `tab` was opened from, if the page in
+    /// the tab is another by now: where "Back to …" goes.
+    func origin(of tab: Tab, showing url: URL?) -> Page? {
+        guard let id = tab.origin, let space = spaces.first(where: { $0.id == tab.space }),
+              let item = space.pinned.lazy.compactMap(\.item.page).first(where: { $0.id == id })
+                ?? space.favorites.first(where: { $0.id == id }),
+              let home = URL(string: item.url)
+        else { return nil }
+        func plain(_ url: URL) -> String {
+            let text = url.absoluteString
+            return text.hasSuffix("/") ? String(text.dropLast()) : text
+        }
+        return url.map(plain) == plain(home) ? nil : item
     }
 
     // MARK: Other devices
@@ -261,6 +364,8 @@ final class Browser {
     /// Open a sent tab here again.
     func takeBack(_ tab: Tab) {
         forget(sent: tab)
+        var tab = tab
+        tab.used = Date()
         tabs.insert(tab, at: 0)
         show(tab)
     }
@@ -378,15 +483,39 @@ final class Browser {
                            hash[8], hash[9], hash[10], hash[11], hash[12], hash[13], hash[14], hash[15]))
     }
 
-    /// Erase cookies, logins and caches of every space.
-    func clearWebsiteData() async {
-        let stores = Set(spaces.map(\.profileId)).compactMap { id in
+    /// The stores of every profile here, one each.
+    private var stores: [WKWebsiteDataStore] {
+        Set(spaces.map(\.profileId)).compactMap { id in
             spaces.first { $0.profileId == id }.map(store(for:))
         }
+    }
+
+    /// Erase cookies, logins and caches of every space.
+    func clearWebsiteData() async {
         for store in stores {
             await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
         }
         for page in pages.values { page.view.reload() }
+    }
+
+    /// The sites that keep something here, in any space, by name.
+    func websiteData() async -> [String] {
+        var sites: Set<String> = []
+        for store in stores {
+            let records = await store.dataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes())
+            sites.formUnion(records.map(\.displayName))
+        }
+        return sites.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
+
+    /// Erase what `site` keeps here, in every space; its pages load again.
+    func clearWebsiteData(of site: String) async {
+        let types = WKWebsiteDataStore.allWebsiteDataTypes()
+        for store in stores {
+            let records = await store.dataRecords(ofTypes: types).filter { $0.displayName == site }
+            if !records.isEmpty { await store.removeData(ofTypes: types, for: records) }
+        }
+        for page in pages.values where page.url?.host?.hasSuffix(site) == true { page.view.reload() }
     }
 
     /// Under memory pressure only the page on screen stays loaded, and none
