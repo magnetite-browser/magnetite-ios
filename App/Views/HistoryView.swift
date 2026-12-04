@@ -91,7 +91,7 @@ struct HistoryView: View {
                 Button("Open in Background", systemImage: "square.on.square") {
                     browser.open(page, inBackground: true)
                 }
-                Button("Copy Link", systemImage: "link") { UIPasteboard.general.url = page }
+                Button("Copy Link", systemImage: "link") { Links.copy(page) }
             }
             Button("Remove", systemImage: "trash", role: .destructive) { browser.history.remove(visit) }
         }

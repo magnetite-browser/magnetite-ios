@@ -152,6 +152,40 @@ final class BarTests: XCTestCase {
         XCTAssertTrue(offer.waitForNonExistence(timeout: 5))
     }
 
+    /// A tab is opened once more beside itself and moved to another space,
+    /// from the page's menu; its row, held, offers both.
+    func testATabIsDuplicatedAndMovedToAnotherSpace() {
+        open("https://example.org/", shows: "example.org")
+        let before = Int(app.buttons["Tabs"].value as? String ?? "") ?? 0
+
+        app.buttons["More"].tap()
+        app.collectionViews.buttons["Duplicate Tab"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Tabs' AND value == %@", "\(before + 1)"))
+            .firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["example.org"].waitForExistence(timeout: 30))
+
+        // To the private space, which has no other tab: the tab stays on
+        // screen, and the space in front is its new one.
+        app.buttons["More"].tap()
+        app.collectionViews.buttons["Move to"].tap()
+        app.collectionViews.buttons["Private"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Tabs' AND value == '1'"))
+            .firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Private, example.org"].waitForExistence(timeout: 30))
+
+        // Its row in the sheet, held.
+        app.buttons["Tabs"].tap()
+        let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Example Domain'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.press(forDuration: 1)
+        XCTAssertTrue(app.collectionViews.buttons["Move to"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.collectionViews.buttons["Duplicate Tab"].exists)
+        XCTAssertTrue(app.collectionViews.buttons["Copy Link"].exists)
+        app.collectionViews.buttons["Close Tab"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'No tabs open'")).firstMatch
+            .waitForExistence(timeout: 5))
+    }
+
     /// Hand `address` to the app as another app would, and wait for its
     /// page: the bar then shows `site`.
     private func open(_ address: String, shows site: String) {

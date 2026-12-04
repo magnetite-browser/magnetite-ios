@@ -3,7 +3,8 @@
 The iPhone and iPad app of [Magnetite](https://github.com/magnetite-browser/magnetite).
 It browses with the system's web engine (WKWebView) and shows the spaces,
 favorites and pinned tabs of a sync chain, and its archive of closed tabs.
-Its changes to the sidebar (pin, favorite, new space, rename, remove) and to
+Its changes to the sidebar (pin, favorite, bookmark, new space, rename, sort,
+remove) and to
 the archive (bring a tab back, remove one for good) it writes into the chain
 itself; what it removes from the sidebar goes to the archive. It also lists
 the tabs open on it among the chain's devices, where another device can take
@@ -36,8 +37,9 @@ xcodebuild -project Magnetite.xcodeproj -scheme Magnetite \
 
 `TEST_RUNNER_DEMO_SERVER=http://localhost:8788` points `BrowsingTests` and
 `EditingTests` at a demo server on another port
-(`DEMO_PORT=8788 cargo run --example demo_server`). `EditingTests` changes
-the demo chain; start the server again before the other tests.
+(`DEMO_PORT=8788 cargo run --example demo_server`). `EditingTests` and
+`SettingsTests` change the demo chain; start the server again before the
+other tests.
 `BrowsingTests.testAnAdIsBlockedUnlessTheSiteIsAllowed` downloads the filter
 lists from their publishers, so it needs the internet, as the tests that
 open Wikipedia do. `BarTests` (a phone's bar: the swipe along it, its
@@ -78,7 +80,10 @@ its preview videos (with ffmpeg).
 - `App/Views`: the page with its bar, the sidebar (a page per space, swiped
   through as on the desktop), the library (bookmarks of all spaces,
   history, downloads), joining (by typing the 24 words or by
-  scanning the QR code a computer shows beside them), settings. On a wide
+  scanning the QR code a computer shows beside them), and the settings: a
+  list of sections to search, each a page, in the groups and by the names
+  the desktop has them under, with a page per space, the favorites of all
+  profiles in their one order, and the bookmarks by space. On a wide
   screen (iPad) the sidebar is a column beside the page; on a narrow one it
   is the start page and a sheet.
 - `Core/`: generated, not in the repository.

@@ -19,7 +19,8 @@ struct SidebarView: View {
     @State private var joinShown = false
     /// Folders folded shut, by id, in every space. Open is the usual state.
     @State private var folded: Set<String> = []
-    /// What is being renamed, or named (a new space: `newSpace`).
+    @State private var newSpaceShown = false
+    /// What is being renamed.
     @State private var naming: Naming?
     @State private var name = ""
 
@@ -36,10 +37,11 @@ struct SidebarView: View {
         .background { SpaceTint(space: browser.space) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if browser.spaces.count > 1 || sync.joined {
-                SpaceSwitcher { naming = Naming(id: Naming.newSpace, title: "") }
+                SpaceSwitcher { newSpaceShown = true }
             }
         }
         .sheet(isPresented: $settingsShown) { SettingsView() }
+        .sheet(isPresented: $newSpaceShown) { NewSpaceSheet(shows: true) }
         .sheet(item: $library) { $0.view }
         .sheet(isPresented: $joinShown) { JoinView() }
         // A page came to the front (a link from another app): on a wide
@@ -51,29 +53,17 @@ struct SidebarView: View {
             }
         }
         .onChange(of: naming?.id) { name = naming?.title ?? "" }
-        .alert(naming?.id == Naming.newSpace ? "New Space" : "Rename",
-               isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }),
+        .alert("Rename", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }),
                presenting: naming) { item in
             TextField("Name", text: $name)
-            Button(item.id == Naming.newSpace ? "Add" : "Rename") { save(item) }
-                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            Button("Rename") {
+                let title = name.trimmingCharacters(in: .whitespaces)
+                browser.change { await $0.rename(item.id, to: title) }
+            }
+            .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Your computer makes the change when it syncs.")
-        }
-    }
-
-    private func save(_ item: Naming) {
-        let title = name.trimmingCharacters(in: .whitespaces)
-        if item.id == Naming.newSpace {
-            browser.change { sync in
-                await sync.newSpace(named: title)
-                // The new space is the chain's last one (the private space
-                // comes after it): show it.
-                if let new = sync.sidebar?.spaces.last { browser.show(space: new) }
-            }
-        } else {
-            browser.change { await $0.rename(item.id, to: title) }
+            Text("Your other devices show the change when they sync.")
         }
     }
 
@@ -97,10 +87,8 @@ private struct SpaceTint: View {
     }
 }
 
-/// Something being named: an item to rename, with its name so far, or a
-/// new space.
+/// An item being renamed, with its name so far.
 private struct Naming: Identifiable {
-    static let newSpace = "new space"
     let id: String
     let title: String
 }
@@ -191,6 +179,7 @@ private struct SpacePage: View {
     private func list(_ open: [Tab]) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 26) {
+                if sync.joined, let error = sync.lastError { failure(error) }
                 if space.id == Browser.privateSpace.id {
                     privateNote
                 } else if !sync.joined {
@@ -235,14 +224,6 @@ private struct SpacePage: View {
                     .accessibilityAddTraits(.isHeader)
                 if space.pending { Waiting() }
             }
-            .contextMenu {
-                // The phone's private space is not the chain's.
-                if editable && space.id != Browser.privateSpace.id {
-                    Button("Rename Space…", systemImage: "pencil") {
-                        naming = Naming(id: space.id, title: space.title)
-                    }
-                }
-            }
             Spacer(minLength: 0)
             // Bookmarks, history and downloads, as the desktop's library
             // button has them.
@@ -258,6 +239,7 @@ private struct SpacePage: View {
             .foregroundStyle(.secondary)
             .frame(width: 40, height: 40)
             .glass(in: Circle())
+            // The settings: the app's, and this space's own among them.
             Button("Settings", systemImage: "gearshape", action: settings)
                 .labelStyle(.iconOnly)
                 .font(.body.weight(.medium))
@@ -305,6 +287,7 @@ private struct SpacePage: View {
                         Button("Remove from Favorites", systemImage: "star.slash", role: .destructive) {
                             browser.change { await $0.remove(page.id) }
                         }
+                        .tint(.red)
                     }
                 }
             }
@@ -331,6 +314,7 @@ private struct SpacePage: View {
                                     Button("Unpin", systemImage: "pin.slash", role: .destructive) {
                                         browser.change { await $0.remove(page.id) }
                                     }
+                                    .tint(.red)
                                 }
                             }
                     }
@@ -355,6 +339,7 @@ private struct SpacePage: View {
 
     private func renameButton(_ id: String, _ title: String) -> some View {
         Button("Rename…", systemImage: "pencil") { naming = Naming(id: id, title: title) }
+            .menuIcons()
     }
 
     private func here(_ tabs: [Tab]) -> some View {
@@ -365,6 +350,7 @@ private struct SpacePage: View {
                 } close: {
                     withAnimation { browser.close(tab) }
                 }
+                .contextMenu { menu(of: tab) }
             }
             if tabs.isEmpty {
                 Text("No tabs open in this space. Type an address below, or pick a page above.")
@@ -385,6 +371,57 @@ private struct SpacePage: View {
                 .frame(width: 32, height: 24, alignment: .trailing)
                 .contentShape(.rect)
         }
+    }
+
+    /// The last sync failed: what went wrong; a tap shows the settings,
+    /// where it can be tried again.
+    private func failure(_ error: String) -> some View {
+        Button(action: settings) {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Could Not Sync").font(.subheadline.weight(.semibold))
+                    Text(error).font(.caption).foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.red.opacity(0.1), in: .rect(cornerRadius: 16))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// What a tab's row offers when held.
+    private func menu(of tab: Tab) -> some View {
+        Group { items(of: tab) }.menuIcons()
+    }
+
+    @ViewBuilder private func items(of tab: Tab) -> some View {
+        let web = ["http", "https"].contains(tab.url.scheme?.lowercased() ?? "")
+        Button("Duplicate Tab", systemImage: "plus.square.on.square") { browser.duplicate(tab) }
+        MoveMenu(tab: tab)
+        Section {
+            ShareLink(item: Links.shared(tab.url)) { Label("Share", systemImage: "square.and.arrow.up") }
+            Button("Copy Link", systemImage: "link") { Links.copy(tab.url) }
+        }
+        if sync.joined, !browser.isPrivate(tab) {
+            Section {
+                if editable, web, !space.pinned.contains(where: { $0.item.page?.url == tab.url.absoluteString }) {
+                    Button("Pin in “\(space.title)”", systemImage: "pin") {
+                        browser.change { await $0.pin(tab.url, title: tab.title, in: space) }
+                    }
+                }
+                Button("Send to Desktop", systemImage: "laptopcomputer.and.arrow.down") {
+                    withAnimation { browser.sendToDesktop(tab) }
+                }
+            }
+        }
+        Button("Close Tab", systemImage: "xmark", role: .destructive) {
+            withAnimation { browser.close(tab) }
+        }
+        .tint(.red)
     }
 
     private func sent(_ tabs: [Tab]) -> some View {

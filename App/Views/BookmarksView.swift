@@ -115,8 +115,8 @@ struct BookmarksView: View {
                     Button("Open in Background", systemImage: "square.on.square") {
                         browser.open(url, inBackground: true, in: space)
                     }
-                    Button("Copy Link", systemImage: "link") { UIPasteboard.general.url = url }
-                    ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
+                    Button("Copy Link", systemImage: "link") { Links.copy(url) }
+                    ShareLink(item: Links.shared(url)) { Label("Share", systemImage: "square.and.arrow.up") }
                 }
             }
         }

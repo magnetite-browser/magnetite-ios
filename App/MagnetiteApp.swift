@@ -37,7 +37,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     /// Web pages open as new tabs of the space in front; nothing else does.
     private func open(_ contexts: Set<UIOpenURLContext>) {
         for url in contexts.map(\.url) where ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
-            AppDelegate.browser.open(url)
+            AppDelegate.browser.open(Links.opened(url))
         }
     }
 

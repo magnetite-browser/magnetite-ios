@@ -490,7 +490,7 @@ struct AddressField: View {
                                 }
                             }
                             if let url = page.url {
-                                Button("Copy Link", systemImage: "link") { UIPasteboard.general.url = url }
+                                Button("Copy Link", systemImage: "link") { Links.copy(url) }
                             }
                         } label: {
                             site(of: page)
@@ -685,11 +685,14 @@ struct PageMenu: View {
             Section {
                 Button("New Tab", systemImage: "plus") { browser.newTab() }
                 Button("New Private Tab", systemImage: "theatermasks") { browser.newTab(in: Browser.privateSpace) }
+                if let tab = browser.frontTab {
+                    Button("Duplicate Tab", systemImage: "plus.square.on.square") { browser.duplicate(tab) }
+                }
             }
             if let url = page.url {
                 Section {
-                    ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
-                    Button("Copy Link", systemImage: "link") { UIPasteboard.general.url = url }
+                    ShareLink(item: Links.shared(url)) { Label("Share", systemImage: "square.and.arrow.up") }
+                    Button("Copy Link", systemImage: "link") { Links.copy(url) }
                 }
             }
             if let tab = browser.frontTab, browser.sync.joined, !browser.isPrivate(tab) {
@@ -716,6 +719,12 @@ struct PageMenu: View {
                                 browser.change { await $0.addFavorite(url, title: page.title, in: space) }
                             }
                         }
+                        // A bookmark is saved once per space; taken out again in the library or in Settings.
+                        if !space.bookmarks.contains(where: { $0.item.page?.url == url.absoluteString }) {
+                            Button("Add to Bookmarks", systemImage: "bookmark") {
+                                browser.change { await $0.addBookmark(url, title: page.title, in: space) }
+                            }
+                        }
                     }
                     Button("Send to Desktop", systemImage: "laptopcomputer.and.arrow.down") {
                         browser.sendToDesktop(tab)
@@ -723,8 +732,11 @@ struct PageMenu: View {
                 }
             }
             if let tab = browser.frontTab {
-                Button("Close Tab", systemImage: "xmark", role: .destructive) { browser.close(tab) }
-                    .tint(.red)
+                Section {
+                    MoveMenu(tab: tab)
+                    Button("Close Tab", systemImage: "xmark", role: .destructive) { browser.close(tab) }
+                        .tint(.red)
+                }
             }
         } label: {
             Label("More", systemImage: "ellipsis")
@@ -733,6 +745,29 @@ struct PageMenu: View {
         .menuIcons()
         .buttonStyle(BarButtonStyle())
         .glass(in: Circle())
+    }
+}
+
+/// In a menu of a tab: move it to another space.
+struct MoveMenu: View {
+    @Environment(Browser.self) private var browser
+    let tab: Tab
+
+    var body: some View {
+        Menu("Move to", systemImage: "arrow.right.square") {
+            ForEach(browser.spaces.filter { $0.id != tab.space }, id: \.id) { space in
+                Button {
+                    browser.move(tab, to: space)
+                } label: {
+                    // Its icon as the sidebar draws it, where it is a symbol.
+                    if let symbol = SpaceIcon.symbol(for: space.icon) {
+                        Label(space.title, systemImage: symbol)
+                    } else {
+                        Text(space.title)
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -140,14 +140,58 @@ final class Sync {
         await change { try MagnetiteCore.addFavorite(dir: $0, space: space.id, url: url.absoluteString, title: title) }
     }
 
-    /// A new space after the others, with the desktop's default icon.
-    func newSpace(named title: String) async {
-        await change { try MagnetiteCore.newSpace(dir: $0, title: title, icon: nil) }
+    /// A new space after the others, with the desktop's default icon and
+    /// colour unless others are given.
+    func newSpace(named title: String, icon: String? = nil, accent: Accent? = nil) async {
+        let before = Set(sidebar?.spaces.map(\.id) ?? [])
+        await change { try MagnetiteCore.newSpace(dir: $0, title: title, icon: icon) }
+        // The space this made, to give it its colour: the change after it.
+        if let accent, let made = sidebar?.spaces.first(where: { !before.contains($0.id) }) {
+            await setColor(accent, of: made.id)
+        }
     }
 
     /// Name the space, folder, pinned page or favorite `item` `title`.
     func rename(_ item: String, to title: String) async {
         await change { try MagnetiteCore.rename(dir: $0, item: item, title: title) }
+    }
+
+    /// Give space `space` the icon `icon`, one of the desktop's (`SpaceIcon`);
+    /// none: no icon of its own.
+    func setIcon(_ icon: String?, of space: String) async {
+        await change { try MagnetiteCore.setSpaceIcon(dir: $0, space: space, icon: icon) }
+    }
+
+    /// Give space `space` the colour `accent`; none: no colour of its own.
+    func setColor(_ accent: Accent?, of space: String) async {
+        await change { try MagnetiteCore.setSpaceColor(dir: $0, space: space, accent: accent) }
+    }
+
+    /// Put space `space` before space `before`; last without one.
+    func moveSpace(_ space: String, before: String?) async {
+        await change { try MagnetiteCore.moveSpace(dir: $0, space: space, before: before) }
+    }
+
+    /// Delete space `space`: its pinned and Today tabs go to the archive,
+    /// its bookmarks go with it. The chain's last space stays.
+    func removeSpace(_ space: String) async {
+        await change { try MagnetiteCore.removeSpace(dir: $0, space: space) }
+    }
+
+    /// Put favorite `item` before favorite `before` among the favorites of
+    /// all profiles; last without one.
+    func moveFavorite(_ item: String, before: String?) async {
+        await change { try MagnetiteCore.moveFavorite(dir: $0, item: item, before: before) }
+    }
+
+    /// Save `url` as a bookmark of `space`, first of its bookmarks.
+    func addBookmark(_ url: URL, title: String, in space: Space) async {
+        await change { try MagnetiteCore.addBookmark(dir: $0, space: space.id, url: url.absoluteString, title: title) }
+    }
+
+    /// Remove bookmark `item`, for good.
+    func removeBookmark(_ item: String) async {
+        await change { try MagnetiteCore.removeBookmark(dir: $0, item: item) }
     }
 
     /// Unpin pinned page `item`, or remove favorite `item`. It goes to the
@@ -269,5 +313,33 @@ enum MagnetiteCore {
 
     static func remove(dir: String, item: String) throws -> Sidebar? {
         try Magnetite.remove(dir: dir, item: item)
+    }
+
+    static func moveFavorite(dir: String, item: String, before: String?) throws -> Sidebar? {
+        try Magnetite.moveFavorite(dir: dir, item: item, before: before)
+    }
+
+    static func addBookmark(dir: String, space: String, url: String, title: String) throws -> Sidebar? {
+        try Magnetite.addBookmark(dir: dir, space: space, url: url, title: title)
+    }
+
+    static func removeBookmark(dir: String, item: String) throws -> Sidebar? {
+        try Magnetite.removeBookmark(dir: dir, item: item)
+    }
+
+    static func setSpaceIcon(dir: String, space: String, icon: String?) throws -> Sidebar? {
+        try Magnetite.setSpaceIcon(dir: dir, space: space, icon: icon)
+    }
+
+    static func setSpaceColor(dir: String, space: String, accent: Accent?) throws -> Sidebar? {
+        try Magnetite.setSpaceColor(dir: dir, space: space, accent: accent)
+    }
+
+    static func moveSpace(dir: String, space: String, before: String?) throws -> Sidebar? {
+        try Magnetite.moveSpace(dir: dir, space: space, before: before)
+    }
+
+    static func removeSpace(dir: String, space: String) throws -> Sidebar? {
+        try Magnetite.removeSpace(dir: dir, space: space)
     }
 }

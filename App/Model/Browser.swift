@@ -212,6 +212,27 @@ final class Browser {
         return row.indices.contains(next) ? row[next] : nil
     }
 
+    /// Move `tab` to `space`. Its page loads again there, with that space's
+    /// cookies and logins; the sidebar item it was opened from stays behind.
+    func move(_ tab: Tab, to space: Space) {
+        guard let i = tabs.firstIndex(where: { $0.id == tab.id }), tabs[i].space != space.id else { return }
+        tabs[i].space = space.id
+        tabs[i].origin = nil
+        pages[tab.id] = nil
+        // The tab on screen stays on screen, in its new space.
+        if front == tab.id { spaceID = space.id }
+        save()
+        Task { await shareTabs() }
+    }
+
+    /// Open the page of `tab` once more, in a tab beside it, and show that.
+    func duplicate(_ tab: Tab) {
+        guard let i = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
+        let copy = Tab(space: tab.space, url: tabs[i].url, title: tabs[i].title)
+        tabs.insert(copy, at: i)
+        show(copy)
+    }
+
     /// Close `tab`. With `archived` it goes to the chain's archive, where
     /// every device can bring it back; not when it only moves elsewhere.
     func close(_ tab: Tab, archived: Bool = true) {
@@ -228,11 +249,34 @@ final class Browser {
     /// item: the item stays. None either for a page that is no web page:
     /// the tab keeps the last web address it had, so its loaded page says.
     private func archive(_ tab: Tab) {
+        guard leavesRecord(tab) else { return }
+        change { await $0.archiveClosed(id: tab.id.uuidString, space: tab.space, url: tab.url.absoluteString, title: tab.title) }
+    }
+
+    /// Whether closing `tab` leaves a record in the chain's archive (`archive`).
+    private func leavesRecord(_ tab: Tab) -> Bool {
         guard sync.joined, sync.sharesTabs, tab.origin == nil, !isPrivate(tab),
-              let space = sync.sidebar?.spaces.first(where: { $0.id == tab.space }), !space.ephemeral,
-              ["http", "https"].contains((pages[tab.id]?.url ?? tab.url).scheme?.lowercased() ?? "")
-        else { return }
-        change { await $0.archiveClosed(id: tab.id.uuidString, space: space.id, url: tab.url.absoluteString, title: tab.title) }
+              let space = sync.sidebar?.spaces.first(where: { $0.id == tab.space }), !space.ephemeral
+        else { return false }
+        return ["http", "https"].contains((pages[tab.id]?.url ?? tab.url).scheme?.lowercased() ?? "")
+    }
+
+    /// Delete `space` from the chain, as a desktop does: its pinned and
+    /// Today tabs go to the chain's archive, and so do the tabs open in it
+    /// here, before it goes; its bookmarks go with it. Another space shows.
+    func delete(_ space: Space) {
+        let open = tabs(in: space)
+        let recorded = open.filter(leavesRecord)
+        change { sync in
+            // In this order: a closed tab is archived for a space the chain has.
+            for tab in recorded {
+                await sync.archiveClosed(id: tab.id.uuidString, space: tab.space, url: tab.url.absoluteString, title: tab.title)
+            }
+            await sync.removeSpace(space.id)
+        }
+        for tab in open { close(tab, archived: false) }
+        if spaceID == space.id, let next = spaces.first(where: { $0.id != space.id }) { spaceID = next.id }
+        save()
     }
 
     func closeAll(in space: Space) {
