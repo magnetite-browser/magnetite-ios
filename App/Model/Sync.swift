@@ -150,6 +150,28 @@ final class Sync {
         await change { try MagnetiteCore.rename(dir: $0, item: item, title: title) }
     }
 
+    /// Give space `space` the icon `icon`, one of the desktop's (`SpaceIcon`);
+    /// none: no icon of its own.
+    func setIcon(_ icon: String?, of space: String) async {
+        await change { try MagnetiteCore.setSpaceIcon(dir: $0, space: space, icon: icon) }
+    }
+
+    /// Give space `space` the colour `accent`; none: no colour of its own.
+    func setColor(_ accent: Accent?, of space: String) async {
+        await change { try MagnetiteCore.setSpaceColor(dir: $0, space: space, accent: accent) }
+    }
+
+    /// Put space `space` before space `before`; last without one.
+    func moveSpace(_ space: String, before: String?) async {
+        await change { try MagnetiteCore.moveSpace(dir: $0, space: space, before: before) }
+    }
+
+    /// Delete space `space`: its pinned and Today tabs go to the archive,
+    /// its bookmarks go with it. The chain's last space stays.
+    func removeSpace(_ space: String) async {
+        await change { try MagnetiteCore.removeSpace(dir: $0, space: space) }
+    }
+
     /// Unpin pinned page `item`, or remove favorite `item`. It goes to the
     /// archive.
     func remove(_ item: String) async {
@@ -269,5 +291,21 @@ enum MagnetiteCore {
 
     static func remove(dir: String, item: String) throws -> Sidebar? {
         try Magnetite.remove(dir: dir, item: item)
+    }
+
+    static func setSpaceIcon(dir: String, space: String, icon: String?) throws -> Sidebar? {
+        try Magnetite.setSpaceIcon(dir: dir, space: space, icon: icon)
+    }
+
+    static func setSpaceColor(dir: String, space: String, accent: Accent?) throws -> Sidebar? {
+        try Magnetite.setSpaceColor(dir: dir, space: space, accent: accent)
+    }
+
+    static func moveSpace(dir: String, space: String, before: String?) throws -> Sidebar? {
+        try Magnetite.moveSpace(dir: dir, space: space, before: before)
+    }
+
+    static func removeSpace(dir: String, space: String) throws -> Sidebar? {
+        try Magnetite.removeSpace(dir: dir, space: space)
     }
 }

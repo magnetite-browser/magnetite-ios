@@ -490,7 +490,7 @@ struct AddressField: View {
                                 }
                             }
                             if let url = page.url {
-                                Button("Copy Link", systemImage: "link") { UIPasteboard.general.url = url }
+                                Button("Copy Link", systemImage: "link") { Links.copy(url) }
                             }
                         } label: {
                             site(of: page)
@@ -691,8 +691,8 @@ struct PageMenu: View {
             }
             if let url = page.url {
                 Section {
-                    ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
-                    Button("Copy Link", systemImage: "link") { UIPasteboard.general.url = url }
+                    ShareLink(item: Links.shared(url)) { Label("Share", systemImage: "square.and.arrow.up") }
+                    Button("Copy Link", systemImage: "link") { Links.copy(url) }
                 }
             }
             if let tab = browser.frontTab, browser.sync.joined, !browser.isPrivate(tab) {

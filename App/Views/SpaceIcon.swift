@@ -35,6 +35,13 @@ struct SpaceIcon: View {
         return name.flatMap { glyphs[$0] }
     }
 
+    /// The icons a space can be given here, by the desktop's names for them.
+    static let choices = [
+        "star", "home", "briefcase", "book", "code", "globe", "heart", "music", "cart", "camera", "flask", "leaf",
+        "flame", "chat", "wrench", "compass", "folder", "plane", "gamepad", "shield", "medical", "bolt",
+        "diamond", "circle", "square", "triangle",
+    ]
+
     private static let glyphs = [
         "bolt": "bolt", "home": "house", "briefcase": "briefcase", "book": "book", "code": "curlybraces",
         "globe": "globe", "heart": "heart", "star": "star", "music": "music.note", "cart": "cart",

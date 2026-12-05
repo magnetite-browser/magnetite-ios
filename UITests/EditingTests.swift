@@ -95,6 +95,7 @@ final class EditingTests: XCTestCase {
 
     private func syncNow() {
         app.buttons["Settings"].firstMatch.tap()
+        app.staticTexts["Sync"].firstMatch.tap()
         let now = app.buttons["Sync Now"]
         XCTAssertTrue(now.waitForExistence(timeout: 5))
         now.tap()

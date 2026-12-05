@@ -110,6 +110,7 @@ final class JoinAndBrowseTests: XCTestCase {
 
     private func openSettings(_ app: XCUIApplication) {
         app.buttons["Settings"].firstMatch.tap()
+        app.staticTexts["Sync"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Sync Now"].waitForExistence(timeout: 5))
     }
 

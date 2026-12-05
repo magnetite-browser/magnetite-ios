@@ -236,15 +236,6 @@ private struct SpacePage: View {
                     .accessibilityAddTraits(.isHeader)
                 if space.pending { Waiting() }
             }
-            .contextMenu {
-                // The phone's private space is not the chain's.
-                if editable && space.id != Browser.privateSpace.id {
-                    Button("Rename Space…", systemImage: "pencil") {
-                        naming = Naming(id: space.id, title: space.title)
-                    }
-                    .menuIcons()
-                }
-            }
             Spacer(minLength: 0)
             // Bookmarks, history and downloads, as the desktop's library
             // button has them.
@@ -260,6 +251,7 @@ private struct SpacePage: View {
             .foregroundStyle(.secondary)
             .frame(width: 40, height: 40)
             .glass(in: Circle())
+            // The settings: the app's, and this space's own among them.
             Button("Settings", systemImage: "gearshape", action: settings)
                 .labelStyle(.iconOnly)
                 .font(.body.weight(.medium))
@@ -423,8 +415,8 @@ private struct SpacePage: View {
         Button("Duplicate Tab", systemImage: "plus.square.on.square") { browser.duplicate(tab) }
         MoveMenu(tab: tab)
         Section {
-            ShareLink(item: tab.url) { Label("Share", systemImage: "square.and.arrow.up") }
-            Button("Copy Link", systemImage: "link") { UIPasteboard.general.url = tab.url }
+            ShareLink(item: Links.shared(tab.url)) { Label("Share", systemImage: "square.and.arrow.up") }
+            Button("Copy Link", systemImage: "link") { Links.copy(tab.url) }
         }
         if sync.joined, !browser.isPrivate(tab) {
             Section {

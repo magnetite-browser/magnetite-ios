@@ -66,7 +66,7 @@ struct ArchiveView: View {
         .contextMenu {
             Button("Reopen Tab", systemImage: "arrow.uturn.backward") { bringBack(tab) }
             if let page = tab.page {
-                Button("Copy Link", systemImage: "link") { UIPasteboard.general.url = page }
+                Button("Copy Link", systemImage: "link") { Links.copy(page) }
             }
             Button("Remove", systemImage: "trash", role: .destructive) { remove(tab) }
         }
