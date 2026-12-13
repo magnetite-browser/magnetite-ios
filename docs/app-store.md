@@ -94,7 +94,7 @@ The code is public under the EUPL-1.2: https://github.com/magnetite-browser
 
 ### What's new
 
-0.3.0:
+0.3.1:
 
 - A space's page made for a phone: the favorites in one row on top, pinned
   pages as tiles, a folder as a tile that opens in a sheet, and the tabs open
