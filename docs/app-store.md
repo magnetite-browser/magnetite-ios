@@ -49,7 +49,7 @@ ADS AND TRACKERS BLOCKED
 Magnetite blocks ads and trackers with the same filter lists as on the
 desktop, before they load. A site's menu turns blocking off for that site.
 Links you copy or share, and links other apps open in Magnetite, lose their
-tracking parameters.
+tracking parameters. A signed link stays whole, and Settings turns this off.
 
 HISTORY, BOOKMARKS, DOWNLOADS
 The pages you visit are offered while you type, and kept on this device only,
@@ -62,9 +62,10 @@ folders, sort your spaces and give each its icon and colour, in the sidebar
 or in Settings.
 
 TABS THAT TIDY THEMSELVES
-A tab you close goes to the archive of your sync chain, and so does one you
-have not looked at for a while, as on the desktop. Each of your devices can
-bring it back.
+In a sync chain, a tab you close goes to the chain's archive, and so does one
+you have not looked at for a while, as on the desktop. Each of your devices
+can bring it back. Private tabs leave nothing there, and neither does a
+device that keeps its tabs to itself.
 
 PRIVATE TABS
 The private space leaves nothing behind: no history, and its cookies and
@@ -105,13 +106,16 @@ The code is public under the EUPL-1.2: https://github.com/magnetite-browser
   copy, send to your computer, move to another space, duplicate), the address
   for the site (text size, kept for the site; blocking; the desktop site;
   find on page). Swipe along the bar to the next tab.
-- The archive: a tab you close goes to your sync chain's archive, where each
-  of your devices can bring it back, and so does a tab you have not looked at
-  for 12 hours, or the time you set.
+- The archive: in a sync chain, a tab you close goes to its archive, where
+  each of your devices can bring it back, and so does a tab you have not
+  looked at for 12 hours, or the time you set. Private tabs leave nothing
+  there.
 - Settings in sections, with a search: a page for each space, your favorites
-  and bookmarks to sort, add and remove, and website data site by site.
+  to sort, add and remove, your bookmarks to add and remove, and website data
+  site by site.
 - Links you copy or share, and links other apps open in Magnetite, lose their
-  tracking parameters.
+  tracking parameters. A signed link stays whole, and Settings turns this
+  off.
 
 ## Answers in App Store Connect
 
