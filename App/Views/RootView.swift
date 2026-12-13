@@ -92,6 +92,10 @@ struct RootView: View {
         .sheet(isPresented: $sheetShown) {
             SidebarView(dismissable: true)
                 .presentationDragIndicator(.visible)
+                // "+" brings the keyboard while the sheet goes: it is the
+                // bar's, and the sheet makes no room for it. Squeezed to
+                // nothing, its pages would turn back to the first space.
+                .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .onChange(of: browser.front) { sheetShown = false }
         // The sidebar comes up over the page: its card shows it as it is now.

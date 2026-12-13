@@ -79,6 +79,9 @@ struct SidebarView: View {
     }
 
     private func show(_ id: String) {
+        // Over a page only: once no page is in front the sheet is on its
+        // way out, and its pages turn for no finger.
+        guard !dismissable || browser.front != nil else { return }
         if let space = browser.spaces.first(where: { $0.id == id }) { browser.show(space: space) }
     }
 }
