@@ -540,12 +540,29 @@ final class Browser {
         for page in pages.values where page.url?.host?.hasSuffix(site) == true { page.view.reload() }
     }
 
-    /// Under memory pressure only the page on screen stays loaded, and none
-    /// loads ahead.
+    /// Under memory pressure only the page on screen and those playing sound
+    /// or video stay loaded, and none loads ahead.
     private func unloadHidden() {
         ahead?.cancel()
-        pages = pages.filter { $0.key == front }
         snapshots.unload()
+        for (id, page) in pages where id != front {
+            Task {
+                guard await page.view.requestMediaPlaybackState() != .playing else { return }
+                // Meanwhile it may have come to the front, or loaded anew.
+                if id != front, pages[id] === page { pages[id] = nil }
+            }
+        }
+    }
+
+    /// The app may be about to leave the screen: every page notes the videos
+    /// it is playing.
+    func notePlaying() {
+        for page in pages.values { page.notePlaying() }
+    }
+
+    /// The app left the screen: those videos go on, heard but not seen.
+    func playOn() {
+        for page in pages.values { page.playOn() }
     }
 
     /// A picture of the page on screen, for its tab's card in the sidebar.

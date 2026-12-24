@@ -47,8 +47,14 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         AppDelegate.browser.archiveUnused()
     }
 
-    /// The tabs as they are when the app is put away, and the history.
+    func sceneWillResignActive(_ scene: UIScene) {
+        AppDelegate.browser.notePlaying()
+    }
+
+    /// The tabs as they are when the app is put away, and the history. What
+    /// was playing goes on.
     func sceneDidEnterBackground(_ scene: UIScene) {
+        AppDelegate.browser.playOn()
         AppDelegate.browser.history.save()
         Task { await AppDelegate.browser.shareTabs() }
     }
