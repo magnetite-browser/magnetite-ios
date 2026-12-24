@@ -163,6 +163,31 @@ final class WebPage: NSObject {
         view.scrollView.verticalScrollIndicatorInsets.bottom = bottom
     }
 
+    /// WebKit pauses a video, but not other sound, as the app leaves the
+    /// screen. So the videos that can be heard are noted before …
+    func notePlaying() {
+        script("playing = [...document.querySelectorAll('video')].filter(v => !v.paused && !v.muted)")
+    }
+
+    /// … and play on after: at once, or when the pause comes a moment later.
+    /// Only that one: a pause from the lock screen stays one.
+    func playOn() {
+        script("""
+            for (const video of playing) {
+                const play = () => { if (!video.ended) video.play().catch(() => {}) };
+                if (video.paused) { play(); continue }
+                video.addEventListener("pause", play, { once: true });
+                setTimeout(() => video.removeEventListener("pause", play), 1000);
+            }
+            playing = []
+            """)
+    }
+
+    /// Run `code` beside the page's own scripts, which do not see it.
+    private func script(_ code: String) {
+        view.evaluateJavaScript("var playing = globalThis.playing ?? []; \(code); null", in: nil, in: .defaultClient)
+    }
+
     @objc private func pulled(_ control: UIRefreshControl) {
         reload()
         control.endRefreshing()

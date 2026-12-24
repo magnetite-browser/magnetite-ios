@@ -57,6 +57,8 @@ targets:
         # app's name.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        # A page's sound goes on behind other apps and on the lock screen.
+        UIBackgroundModes: [audio]
         # Websites ask through the system first, each site for itself.
         NSCameraUsageDescription: Scans the QR code of your sync code, and lets a website you allow use the camera. Magnetite keeps and sends nothing of it.
         NSMicrophoneUsageDescription: Lets a website you allow use the microphone, for a call for example. Magnetite keeps and sends nothing of it.

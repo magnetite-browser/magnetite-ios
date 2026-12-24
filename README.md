@@ -46,7 +46,9 @@ page: cards, tiles, a folder's sheet, the list of spaces) changes nothing.
 lists from their publishers, so it needs the internet, as the tests that
 open Wikipedia do. `BarTests` (a phone's bar: the swipe along it, the
 tab's sheet behind "…", the site's sheet at the address) and `SheetTests`
-need no demo server, only the internet.
+need no demo server, only the internet. `BackgroundAudioTests` (a video
+plays on behind another app) needs neither. The simulator never puts an app
+that plays to sleep, so try sound on the lock screen on a device too.
 
 To try it by hand, join `http://localhost:8787` ("Your own server") with the
 words the demo server prints. `curl -X POST localhost:8787/demo/take` plays a
@@ -80,7 +82,9 @@ its preview videos (with ffmpeg).
   pages in every tab.
 - `App/Model/Favicons.swift`: site icons, kept when a page of the site was
   loaded here; a row never contacts a site.
-- `App/Web`: one tab's web view and its state.
+- `App/Web`: one tab's web view and its state. Sound and videos go on when
+  the app leaves the screen (`WebPage.playOn`), unless the site stops them
+  itself, as YouTube does.
 - `App/Views`: the page with its bar, the sidebar (a page per space, swiped
   through as on the desktop), the library (bookmarks of all spaces,
   history, downloads), joining (by typing the 24 words or by
